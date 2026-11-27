@@ -1,3 +1,30 @@
+# vue3-core（Vue 3 源码阅读与学习仓库）
+
+> 本仓库基于 [vuejs/core](https://github.com/vuejs/core)（`v3.4.33`）构建，**主要用作个人阅读、调试与学习 Vue 3 源码**。
+
+## 学习内容与目录说明
+
+除 Vue 3 官方核心源码（`packages/*`）外，本仓库额外包含个人学习过程中的调试示例与源码书签：
+
+- **响应式系统调试示例**（`packages/reactivity/why/`、`packages/reactivity/why2/`）：涵盖 `reactive`、`ref`、`readonly`、`computed`、依赖嵌套与重新收集、`computed` 结合 `watch` 等场景。
+- **运行时与编译流程调试示例**（`packages/vue/why/`、`packages/vue/why2/`）：涵盖渲染流程、无 key / 有 key / Block Diff 算法、`watch`、`watchEffect`、`nextTick`、`keep-alive` 及编译器执行过程。
+- **源码阅读书签**（`.vscode/bookmarks.json`）：记录了 `reactivity`、`runtime-core`、`runtime-dom`、`compiler-dom`、`vue`、`shared` 等核心入口与关键函数位置（配合 VS Code Bookmarks 插件使用）。
+
+## 本地调试方式
+
+```bash
+# 安装依赖
+pnpm install
+
+# 启动开发环境构建（带 sourcemap，便于浏览器断点调试）
+pnpm dev
+```
+
+---
+
+<details>
+<summary>原始 vuejs/core README</summary>
+
 # vuejs/core [![npm](https://img.shields.io/npm/v/vue.svg)](https://www.npmjs.com/package/vue) [![build status](https://github.com/vuejs/core/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/vuejs/core/actions/workflows/ci.yml) [![Download](https://img.shields.io/npm/dm/vue)](https://www.npmjs.com/package/vue)
 
 ## Getting Started
@@ -51,3 +78,5 @@ Thank you to all the people who already contributed to Vue!
 [MIT](https://opensource.org/licenses/MIT)
 
 Copyright (c) 2013-present, Yuxi (Evan) You
+
+</details>
