@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Document</title>
+</head>
+<body>
+
+  <h1 id="app"></h1>
+  
+  <script src="../dist/reactivity.global.js"></script>
+  <script>
+    // ref
+    const { ref, effect, computed } = VueReactivity
+
+    const firstname = ref("Kobe")
+    const lastname = ref("byrant")
+
+    function fn1() {
+      debugger
+      console.log('computed执行了')
+      return firstname.value + " " + lastname.value
+    }
+    const fullname = computed(fn1)
+
+    function fn2() {
+      debugger
+      app.innerHTML = fullname.value + " " + fullname.value
+    }
+    effect(fn2)
+
+    setTimeout(() => {
+      firstname.value = "weiping"
+    }, 2000);
+    
+  </script>
+</body>
+</html>

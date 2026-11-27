@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Document</title>
+</head>
+<body>
+
+  <h1 id="app"></h1>
+  
+  <script src="../dist/reactivity.global.js"></script>
+  <script>
+    // 演练一下reactive
+    const { reactive, effect } = VueReactivity
+    debugger
+    const info = reactive({
+      isNick: true,
+      nickname: "coderwhy",
+      name: "why",
+      age: 18
+    })
+
+    const app = document.querySelector("#app")
+
+    effect(function() {
+      debugger
+      app.innerHTML = info.isNick ? info.nickname: info.name
+    })
+
+    setTimeout(() => {
+      info.isNick = false
+    }, 2000);
+    
+  </script>
+</body>
+</html>

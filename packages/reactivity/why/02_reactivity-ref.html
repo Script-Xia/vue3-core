@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Document</title>
+</head>
+<body>
+
+  <h1 id="app"></h1>
+  
+  <script src="../dist/reactivity.global.js"></script>
+  <script>
+    // ref
+    const { ref, effect } = VueReactivity
+    debugger
+    const message = ref("Hello World")
+
+    const app = document.querySelector("#app")
+
+    effect(function() {
+      app.innerHTML = message.value
+    })
+
+    setTimeout(() => {
+      message.value = "你好啊, 李银河"
+    }, 2000);
+    
+  </script>
+</body>
+</html>

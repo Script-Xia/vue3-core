@@ -1,0 +1,189 @@
+{
+	"files": [
+		{
+			"path": "packages/reactivity/src/effect.ts",
+			"bookmarks": [
+				{
+					"line": 27,
+					"column": 38,
+					"label": ""
+				},
+				{
+					"line": 243,
+					"column": 32,
+					"label": ""
+				},
+				{
+					"line": 347,
+					"column": 28,
+					"label": ""
+				},
+				{
+					"line": 385,
+					"column": 31,
+					"label": ""
+				}
+			]
+		},
+		{
+			"path": "packages/runtime-core/src/renderer.ts",
+			"bookmarks": [
+				{
+					"line": 331,
+					"column": 28,
+					"label": ""
+				},
+				{
+					"line": 1213,
+					"column": 48,
+					"label": ""
+				},
+				{
+					"line": 1285,
+					"column": 50,
+					"label": ""
+				},
+				{
+					"line": 2456,
+					"column": 55,
+					"label": ""
+				}
+			]
+		},
+		{
+			"path": "packages/runtime-core/src/apiCreateApp.ts",
+			"bookmarks": [
+				{
+					"line": 203,
+					"column": 42,
+					"label": ""
+				}
+			]
+		},
+		{
+			"path": "packages/runtime-core/src/component.ts",
+			"bookmarks": [
+				{
+					"line": 730,
+					"column": 31,
+					"label": ""
+				},
+				{
+					"line": 991,
+					"column": 28,
+					"label": ""
+				}
+			]
+		},
+		{
+			"path": "packages/runtime-core/src/vnode.ts",
+			"bookmarks": [
+				{
+					"line": 542,
+					"column": 28,
+					"label": ""
+				}
+			]
+		},
+		{
+			"path": "packages/reactivity/src/baseHandlers.ts",
+			"bookmarks": [
+				{
+					"line": 106,
+					"column": 59,
+					"label": ""
+				},
+				{
+					"line": 202,
+					"column": 58,
+					"label": ""
+				}
+			]
+		},
+		{
+			"path": "packages/runtime-core/src/componentRenderUtils.ts",
+			"bookmarks": [
+				{
+					"line": 43,
+					"column": 36,
+					"label": ""
+				}
+			]
+		},
+		{
+			"path": "packages/reactivity/src/reactiveEffect.ts",
+			"bookmarks": [
+				{
+					"line": 32,
+					"column": 73,
+					"label": ""
+				},
+				{
+					"line": 72,
+					"column": 24,
+					"label": ""
+				}
+			]
+		},
+		{
+			"path": "packages/reactivity/src/computed.ts",
+			"bookmarks": [
+				{
+					"line": 33,
+					"column": 33,
+					"label": ""
+				}
+			]
+		},
+		{
+			"path": "packages/reactivity/src/reactive.ts",
+			"bookmarks": [
+				{
+					"line": 85,
+					"column": 42,
+					"label": ""
+				}
+			]
+		},
+		{
+			"path": "packages/shared/src/makeMap.ts",
+			"bookmarks": [
+				{
+					"line": 9,
+					"column": 11,
+					"label": ""
+				}
+			]
+		},
+		{
+			"path": "packages/runtime-dom/src/index.ts",
+			"bookmarks": [
+				{
+					"line": 75,
+					"column": 40,
+					"label": "入口"
+				}
+			]
+		},
+		{
+			"path": "packages/compiler-dom/src/index.ts",
+			"bookmarks": [
+				{
+					"line": 39,
+					"column": 24,
+					"label": ""
+				}
+			]
+		},
+		{
+			"path": "packages/vue/src/index.ts",
+			"bookmarks": [
+				{
+					"line": 41,
+					"column": 27,
+					"label": ""
+				}
+			]
+		}
+	]
+}

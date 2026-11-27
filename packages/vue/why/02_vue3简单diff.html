@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Document</title>
+</head>
+<body>
+  <div id="app">
+    <h1>names的列表</h1>
+    <div class="list">
+      <template v-for="item in names">
+        <div>{{ item }}</div>
+      </template>
+    </div>
+    <button @click="addName">+1</button>
+  </div>
+  
+  <script src="../dist/vue.global.js"></script>
+  <script>
+    const { ref, reactive, createApp } = Vue
+    const App = {
+      setup() {
+        const names = reactive(["aaa", "bbb", "ccc", "ddd"])
+        const addName = () => {
+          names.push("abc")
+        }
+
+        return {
+          names,
+          addName
+        }
+      }
+    }
+    createApp(App).mount("#app")
+  </script>
+</body>
+</html>

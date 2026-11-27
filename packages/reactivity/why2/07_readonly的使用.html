@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Document</title>
+</head>
+
+<body>
+
+  <h1 id="title"></h1>
+
+  <script src="../dist/reactivity.global.js"></script>
+  <script src="../../vue/dist/vue.global.js"></script>
+  <script>
+    const { reactive, effect, readonly, watchEffect } = Vue
+
+    const original = reactive({ count: 0 })
+    debugger
+    const copy = readonly(original)
+
+    watchEffect(() => {
+      // 用来做响应性追踪
+      console.log(copy.count)
+    })
+
+    // 更改源属性会触发其依赖的侦听器
+    original.count++
+
+    // 更改该只读副本将会失败，并会得到一个警告
+    // copy.count++ // warning!
+  </script>
+</body>
+
+</html>

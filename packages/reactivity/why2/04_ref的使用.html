@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Document</title>
+</head>
+<body>
+  
+  <h1 id="counter"></h1>
+
+  <script src="../dist/reactivity.global.js"></script>
+  <script>
+    const { ref, effect } = VueReactivity
+
+    // 1.创建一个响应式的对象ref
+    // counter是一个RefImpl创建的实例对象
+    // counterRef实例里面有一个属性dep依赖对象(map对象)
+    // set/get value dep
+    const counter = ref(0)
+
+    // 2.使用effect函数包裹fn
+    const counterH1 = document.querySelector("#counter")
+    // 执行effect函数到底做了什么?
+    // 执行传入的fn函数到底做了什么?
+    effect(() => {
+      debugger
+      counterH1.innerHTML = counter.value
+    })
+
+    setTimeout(() => {
+      counter.value = 999
+    }, 2000);
+  </script>
+</body>
+</html>

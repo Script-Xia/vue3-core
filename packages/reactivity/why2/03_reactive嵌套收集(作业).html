@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Document</title>
+</head>
+
+<body>
+
+  <h1 id="title"></h1>
+
+  <script src="../dist/reactivity.global.js"></script>
+  <script>
+    const { reactive, effect } = VueReactivity
+
+    // 1.创建一个响应式的对象reactive
+    const info = reactive({
+      isNick: true,
+      name: "why",
+      nickname: "coderwhy"
+    })
+
+    // 2.使用effect函数包裹fn
+    const titleH1 = document.querySelector("#title")
+    // 执行effect函数到底做了什么?
+    // 执行传入的fn函数到底做了什么?
+    debugger
+    effect(() => {
+      console.log(info.isNick)
+
+      effect(() => {
+        console.log(info.name)
+
+        effect(() => {
+          console.log(info.nickname)
+        })
+      })
+    })
+
+    setTimeout(() => {
+      info.isNick = !info.isNick
+    }, 2000);
+  </script>
+</body>
+
+</html>
