@@ -5,6 +5,13 @@
   "version": "0.2.0",
   "configurations": [
     {
+      "name": "调试 Vue HTML",
+      "request": "launch",
+      "type": "chrome",
+      "url": "http://127.0.0.1:5500/packages/vue/why2/01_Vue%E7%9A%84%E6%B8%B2%E6%9F%93%E8%BF%87%E7%A8%8B.html",
+      "webRoot": "${workspaceFolder}"
+    },
+    {
       "type": "node",
       "request": "launch",
       "name": "Vitest - Debug Current Test File",

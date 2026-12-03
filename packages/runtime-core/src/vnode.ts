@@ -505,28 +505,29 @@ function createBaseVNode(
       : ShapeFlags.ARRAY_CHILDREN
   }
 
-  // validate key
+  // 校验key是否合法
   if (__DEV__ && vnode.key !== vnode.key) {
     warn(`VNode created with invalid key (NaN). VNode type:`, vnode.type)
   }
 
-  // track vnode for block tree
+  // Block Tree 动态节点收集：将需要参与靶向更新的动态 VNode 收集到当前激活的 currentBlock 中
+  // （最终挂到父级 Block 的 dynamicChildren 上，Diff 时直接遍历该数组，跳过所有静态节点）
   if (
+    // 1. 当前开启了 Block 追踪（未通过 setBlockTracking(-1) 暂停）
     isBlockTreeEnabled > 0 &&
-    // avoid a block node from tracking itself
+    // 2. 避免 Block 节点把自身收集到自己的 currentBlock 中（Block 自身会在 setupBlock 时收集进外层父 Block）
     !isBlockNode &&
-    // has current parent block
+    // 3. 存在当前激活的父级 Block（已调用过 openBlock()）
     currentBlock &&
-    // presence of a patch flag indicates this node needs patching on updates.
-    // component nodes also should always be patched, because even if the
-    // component doesn't need to update, it needs to persist the instance on to
-    // the next vnode so that it can be properly unmounted later.
+    // 4. 节点确实需要在更新时参与 patch：
+    //    - patchFlag > 0 表示存在动态内容（如动态文本/class/style/props）
+    //    - 组件节点即使没有动态 props 也必须收集，因为更新时仍需把旧 VNode 上的 component 实例和 el 同步到新 VNode 上，否则后续无法正常卸载
     (vnode.patchFlag > 0 || shapeFlag & ShapeFlags.COMPONENT) &&
-    // the EVENTS flag is only for hydration and if it is the only flag, the
-    // vnode should not be considered dynamic due to handler caching.
+    // 5. 若仅带有 NEED_HYDRATION（如被缓存的事件监听器，仅用于 SSR 激活绑定），
+    //    客户端更新时不会变化，不视为动态节点，无需收集
     vnode.patchFlag !== PatchFlags.NEED_HYDRATION
   ) {
-    // 加入到currentBlock中
+    // 加入到 currentBlock 中（成为父 Block 的 dynamicChildren 之一）
     currentBlock.push(vnode)
   }
 
@@ -552,7 +553,7 @@ function _createVNode(
   dynamicProps: string[] | null = null,
   isBlockNode = false,
 ): VNode {
-  // 没有类型或者类型是NULL_DYNAMIC_COMPONENT占位的, 类型是注释类型
+  // 没有类型或者类型是 NULL_DYNAMIC_COMPONENT 占位的, 类型是注释类型
   if (!type || type === NULL_DYNAMIC_COMPONENT) {
     if (__DEV__ && !type) {
       warn(`Invalid vnode type when creating vnode: ${type}.`)
@@ -582,7 +583,7 @@ function _createVNode(
   }
 
   // class component normalization.
-  // 类组件: 
+  // 类组件:
   if (isClassComponent(type)) {
     // 获取类组件的options: VueClassComponentOptions
     type = type.__vccOpts
@@ -602,6 +603,7 @@ function _createVNode(
     let { class: klass, style } = props
     // 标准化class
     if (klass && !isString(klass)) {
+      // 将 class 转换成字符串
       props.class = normalizeClass(klass)
     }
     if (isObject(style)) {
@@ -822,34 +824,43 @@ export function cloneIfMounted(child: VNode): VNode {
     : cloneVNode(child)
 }
 
+/**
+ * 规范化 VNode 的 children，并根据子节点形态将对应的子节点类型标记
+ * （ARRAY_CHILDREN / SLOTS_CHILDREN / TEXT_CHILDREN）通过按位或合入 vnode.shapeFlag。
+ */
 export function normalizeChildren(vnode: VNode, children: unknown) {
   let type = 0
   const { shapeFlag } = vnode
   if (children == null) {
+    // 1. 空子节点（null / undefined）统一归一化为 null，不添加子节点 shapeFlag
     children = null
   } else if (isArray(children)) {
+    // 2. 数组子节点
     type = ShapeFlags.ARRAY_CHILDREN
   } else if (typeof children === 'object') {
+    // 3. 对象类型子节点（通常是插槽对象）
     if (shapeFlag & (ShapeFlags.ELEMENT | ShapeFlags.TELEPORT)) {
-      // Normalize slot to plain children for plain element and Teleport
+      // 普通元素和 Teleport 不支持插槽对象：若传入了带 default 的插槽对象，
+      // 直接执行 default() 并将返回值递归规范化为普通子节点
       const slot = (children as any).default
       if (slot) {
-        // _c marker is added by withCtx() indicating this is a compiled slot
+        // _c 由 withCtx() 标记，表示编译生成的插槽；临时将 _d 设为 false 关闭编译期追踪，调用后再恢复
         slot._c && (slot._d = false)
         normalizeChildren(vnode, slot())
         slot._c && (slot._d = true)
       }
       return
     } else {
+      // 组件（或 Suspense 等）的对象子节点按插槽处理
       type = ShapeFlags.SLOTS_CHILDREN
+      // 读取编译器生成的插槽优化标记（SlotFlags：STABLE / DYNAMIC / FORWARDED）
       const slotFlag = (children as RawSlots)._
       if (!slotFlag && !isInternalObject(children)) {
-        // if slots are not normalized, attach context instance
-        // (compiled / normalized slots already have context)
+        // 未经编译标准化的手写插槽对象：挂载当前渲染实例作为上下文 _ctx（供作用域与 scopeId 使用）
         ;(children as RawSlots)._ctx = currentRenderingInstance
       } else if (slotFlag === SlotFlags.FORWARDED && currentRenderingInstance) {
-        // a child component receives forwarded slots from the parent.
-        // its slot type is determined by its parent's slot type.
+        // 透传插槽（如子组件将父组件插槽继续向下传递）：
+        // 稳定性由当前父组件自身的插槽类型决定；非 STABLE 时降级为 DYNAMIC 并标记 DYNAMIC_SLOTS 触发强制更新
         if (
           (currentRenderingInstance.slots as RawSlots)._ === SlotFlags.STABLE
         ) {
@@ -861,11 +872,13 @@ export function normalizeChildren(vnode: VNode, children: unknown) {
       }
     }
   } else if (isFunction(children)) {
+    // 4. 函数子节点（如 h(Comp, null, () => 'hello')）：视为默认插槽的简写，包装为标准插槽对象
     children = { default: children, _ctx: currentRenderingInstance }
     type = ShapeFlags.SLOTS_CHILDREN
   } else {
+    // 5. 其他原始值（字符串、数字等）统一转为文本
     children = String(children)
-    // force teleport children to array so it can be moved around
+    // Teleport 的子节点需要支持跨容器整体移动，强制包装为数组形式的 Text VNode
     if (shapeFlag & ShapeFlags.TELEPORT) {
       type = ShapeFlags.ARRAY_CHILDREN
       children = [createTextVNode(children as string)]
@@ -874,6 +887,7 @@ export function normalizeChildren(vnode: VNode, children: unknown) {
     }
   }
   vnode.children = children as VNodeNormalizedChildren
+  // 将识别出的子节点类型位合并到 vnode.shapeFlag 中
   vnode.shapeFlag |= type
 }
 

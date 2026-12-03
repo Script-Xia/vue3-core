@@ -420,7 +420,8 @@ function baseCreateRenderer(
         )
         break
       default:
-        if (shapeFlag & ShapeFlags.ELEMENT) { // 处理元素节点
+        if (shapeFlag & ShapeFlags.ELEMENT) {
+          // 处理元素节点
           processElement(
             n1,
             n2,
@@ -432,7 +433,8 @@ function baseCreateRenderer(
             slotScopeIds,
             optimized,
           )
-        } else if (shapeFlag & ShapeFlags.COMPONENT) { // 处理组件
+        } else if (shapeFlag & ShapeFlags.COMPONENT) {
+          // 处理组件
           processComponent(
             n1,
             n2,
@@ -444,7 +446,8 @@ function baseCreateRenderer(
             slotScopeIds,
             optimized,
           )
-        } else if (shapeFlag & ShapeFlags.TELEPORT) { // 处理teleport
+        } else if (shapeFlag & ShapeFlags.TELEPORT) {
+          // 处理teleport
           ;(type as typeof TeleportImpl).process(
             n1 as TeleportVNode,
             n2 as TeleportVNode,
@@ -457,7 +460,8 @@ function baseCreateRenderer(
             optimized,
             internals,
           )
-        } else if (__FEATURE_SUSPENSE__ && shapeFlag & ShapeFlags.SUSPENSE) { // 处理suspense
+        } else if (__FEATURE_SUSPENSE__ && shapeFlag & ShapeFlags.SUSPENSE) {
+          // 处理suspense
           ;(type as typeof SuspenseImpl).process(
             n1,
             n2,
@@ -476,7 +480,8 @@ function baseCreateRenderer(
     }
 
     // set ref
-    if (ref != null && parentComponent) { // 如果节点有ref, 那么需要设置ref
+    if (ref != null && parentComponent) {
+      // 如果节点有ref, 那么需要设置ref
       setRef(ref, n1 && n1.ref, parentSuspense, n2 || n1, !n2)
     }
   }
@@ -611,7 +616,8 @@ function baseCreateRenderer(
         slotScopeIds,
         optimized,
       )
-    } else { // 旧节点不是null, 那么是更新操作
+    } else {
+      // 旧节点不是null, 那么是更新操作
       patchElement(
         n1,
         n2,
@@ -649,9 +655,11 @@ function baseCreateRenderer(
     // mount children first, since some props may rely on child content
     // being already rendered, e.g. `<select value>`
 
-    if (shapeFlag & ShapeFlags.TEXT_CHILDREN) { // 如果子节点是文本类型, 那么直接设置文本即可
+    if (shapeFlag & ShapeFlags.TEXT_CHILDREN) {
+      // 如果子节点是文本类型, 那么直接设置文本即可
       hostSetElementText(el, vnode.children as string)
-    } else if (shapeFlag & ShapeFlags.ARRAY_CHILDREN) { // 如果是数组(多个子节点), 那么就调用mountChildren
+    } else if (shapeFlag & ShapeFlags.ARRAY_CHILDREN) {
+      // 如果是数组(多个子节点), 那么就调用mountChildren
       mountChildren(
         vnode.children as VNodeArrayChildren,
         el,
@@ -861,7 +869,8 @@ function baseCreateRenderer(
         // necessary for HMR
         traverseStaticChildren(n1, n2)
       }
-    } else if (!optimized) { // 没有优化, 那么full diff
+    } else if (!optimized) {
+      // 没有优化, 那么full diff
       // full diff
       patchChildren(
         n1,
@@ -953,22 +962,21 @@ function baseCreateRenderer(
     for (let i = 0; i < newChildren.length; i++) {
       const oldVNode = oldChildren[i]
       const newVNode = newChildren[i]
-      // Determine the container (parent element) for the patch.
+      // 确定本次 patch 使用的容器（父元素）：
+      // 因为 dynamicChildren 是扁平收集的后代动态节点，其真实父节点不一定是当前的 block 根元素（fallbackContainer）
       const container =
-        // oldVNode may be an errored async setup() component inside Suspense
-        // which will not have a mounted element
+        // 先确保 oldVNode.el 存在（如 Suspense 中异步 setup() 出错的组件可能没有已挂载的 DOM 元素）
         oldVNode.el &&
-        // - In the case of a Fragment, we need to provide the actual parent
-        // of the Fragment itself so it can move its children.
+        // 1. 如果是 Fragment，需要提供其真实的父节点，以便移动或更新其子节点
         (oldVNode.type === Fragment ||
-          // - In the case of different nodes, there is going to be a replacement
-          // which also requires the correct parent container
+          // 2. 如果新旧节点类型不同，需要执行替换（卸载旧节点并挂载新节点），必须有正确的父容器
           !isSameVNodeType(oldVNode, newVNode) ||
-          // - In the case of a component, it could contain anything.
+          // 3. 如果是组件或 Teleport，内部渲染结果可能是任意节点（如多根节点/根节点替换），也需要真实父容器
           oldVNode.shapeFlag & (ShapeFlags.COMPONENT | ShapeFlags.TELEPORT))
-          ? hostParentNode(oldVNode.el)!
-          : // In other cases, the parent container is not actually used so we
-            // just pass the block element here to avoid a DOM parentNode call.
+          ? // 满足以上任一条件时，向上查找 oldVNode.el 真正的父节点
+            hostParentNode(oldVNode.el)!
+          : // 其他情况（如同类型普通元素就地更新）实际上用不到父容器，
+            // 直接传入 fallbackContainer（block 根元素）以避免一次额外的 DOM parentNode 查询
             fallbackContainer
       patch(
         oldVNode,
@@ -1033,6 +1041,8 @@ function baseCreateRenderer(
     slotScopeIds: string[] | null,
     optimized: boolean,
   ) => {
+    // Fragment 本身没有真实包裹节点，通过两个空文本节点作为起止锚点（n2.el / n2.anchor）划定边界：
+    // 首次挂载时创建，更新时直接复用 n1 的锚点；后续子节点挂载/Diff、查找下一个兄弟节点、整体移动和卸载都依赖这两个锚点定位范围
     const fragmentStartAnchor = (n2.el = n1 ? n1.el : hostCreateText(''))!
     const fragmentEndAnchor = (n2.anchor = n1 ? n1.anchor : hostCreateText(''))!
 
@@ -1180,7 +1190,7 @@ function baseCreateRenderer(
     // 兼容Vue2
     const compatMountInstance =
       __COMPAT__ && initialVNode.isCompatRoot && initialVNode.component
-      // 创建ComponentInstance实例
+    // 创建ComponentInstance实例
     const instance: ComponentInternalInstance =
       compatMountInstance ||
       (initialVNode.component = createComponentInstance(
@@ -1283,6 +1293,17 @@ function baseCreateRenderer(
     }
   }
 
+  /**
+   * 为组件创建并启动响应式渲染副作用（Render Effect），是连接「响应式系统」与「渲染/Patch 系统」的核心桥梁。
+   *
+   * 整体工作机制：
+   * 1. 定义 `componentUpdateFn`：统一处理组件的「首次挂载（!instance.isMounted）」与「后续更新（isMounted）」，
+   *    内部执行生命周期钩子、调用 `renderComponentRoot` 生成子树 VNode，再通过 `patch` 同步到真实 DOM。
+   * 2. 用 `ReactiveEffect` 包装 `componentUpdateFn`：
+   *    - 执行渲染函数时自动收集模板/render 中读取到的响应式依赖；
+   *    - 依赖变化时不直接同步重渲染，而是通过 scheduler `() => queueJob(update)` 推入异步微任务队列批量去重更新。
+   * 3. 创建调度任务 `instance.update` 并立即执行一次 `update()`，触发组件的首次挂载。
+   */
   const setupRenderEffect: SetupRenderEffectFn = (
     instance,
     initialVNode,
@@ -1292,13 +1313,16 @@ function baseCreateRenderer(
     namespace: ElementNamespace,
     optimized,
   ) => {
+    // 组件渲染与更新的核心执行函数，会被包装进 ReactiveEffect 中反复触发
     const componentUpdateFn = () => {
       if (!instance.isMounted) {
+        // ==================== 分支一：首次挂载（Mount / Hydrate） ====================
         let vnodeHook: VNodeHook | null | undefined
         const { el, props } = initialVNode
         const { bm, m, parent } = instance
         const isAsyncWrapperVNode = isAsyncWrapper(initialVNode)
-    
+
+        // 在前置钩子执行期间关闭递归触发，防止在 beforeMount 中修改响应式状态时重复调度当前组件更新
         toggleRecurse(instance, false)
         // beforeMount 钩子函数调用
         if (bm) {
@@ -1318,7 +1342,7 @@ function baseCreateRenderer(
           instance.emit('hook:beforeMount')
         }
         toggleRecurse(instance, true)
-    
+
         if (el && hydrateNode) {
           // vnode 已经采用宿主节点 - 执行 hydrate 过程而不是 mount。
           const hydrateSubTree = () => {
@@ -1343,7 +1367,7 @@ function baseCreateRenderer(
               endMeasure(instance, `hydrate`)
             }
           }
-    
+
           if (isAsyncWrapperVNode) {
             // 处理异步组件的 hydrate
             ;(initialVNode.type as ComponentOptions).__asyncLoader!().then(
@@ -1357,6 +1381,7 @@ function baseCreateRenderer(
             hydrateSubTree()
           }
         } else {
+          // 客户端常规挂载：执行组件 render 函数生成子树 VNode，同时在此过程中完成响应式依赖收集
           if (__DEV__) {
             startMeasure(instance, `render`)
           }
@@ -1367,6 +1392,7 @@ function baseCreateRenderer(
           if (__DEV__) {
             startMeasure(instance, `patch`)
           }
+          // 旧子树传 null，递归创建真实 DOM 并挂载到 container 的 anchor 之前
           patch(
             null,
             subTree,
@@ -1379,9 +1405,10 @@ function baseCreateRenderer(
           if (__DEV__) {
             endMeasure(instance, `patch`)
           }
+          // 将组件根 VNode 的 el 指向子树根节点对应的真实 DOM，便于后续更新/卸载时定位
           initialVNode.el = subTree.el
         }
-        // mounted 钩子函数调用
+        // mounted 钩子函数调用：通过 queuePostRenderEffect 推入后置队列，确保子组件及 DOM 全部挂载完成后按由内向外顺序触发（Suspense 下会等待异步依赖解决）
         if (m) {
           queuePostRenderEffect(m, parentSuspense)
         }
@@ -1405,7 +1432,7 @@ function baseCreateRenderer(
             parentSuspense,
           )
         }
-    
+
         // 处理 keep-alive 根组件的 activated 钩子
         // activated 钩子必须在首次渲染后访问，因为钩子可能由子 keep-alive 注入
         if (
@@ -1425,17 +1452,23 @@ function baseCreateRenderer(
             )
           }
         }
+        // 标记组件已完成首次挂载，后续再次执行 componentUpdateFn 将进入更新分支
         instance.isMounted = true
-    
+
         if (__DEV__ || __FEATURE_PROD_DEVTOOLS__) {
           devtoolsComponentAdded(instance)
         }
-    
-        // 防止内存泄漏的措施
+
+        // 释放闭包对 initialVNode / container / anchor 的引用防止内存泄漏
+        // （componentUpdateFn 会一直被 instance.effect 持有直到组件卸载，后续更新不再需要这几个初始引用）
         initialVNode = container = anchor = null as any
       } else {
+        // ==================== 分支二：组件更新（Update） ====================
+        // 触发更新有两种来源：
+        // 1. 组件自身响应式数据变化：next 为 null
+        // 2. 父组件重渲染驱动子组件更新（updateComponent 设置了 instance.next）：next 为新的组件 VNode
         let { next, bu, u, parent, vnode } = instance
-    
+
         if (__FEATURE_SUSPENSE__) {
           const nonHydratedAsyncRoot = locateNonHydratedAsyncRoot(instance)
           // 我们尝试在 hydration 之前更新某些异步组件
@@ -1456,24 +1489,25 @@ function baseCreateRenderer(
             return
           }
         }
-    
-        // 更新组件
-        // 这由组件自身状态的变化 (next: null) 或者父级调用 processComponent (next: VNode) 触发
+
+        // 保存原始 next，用于后续判断本次是「自身触发更新（null）」还是「父组件触发更新（非 null）」
         let originNext = next
         let vnodeHook: VNodeHook | null | undefined
         if (__DEV__) {
           pushWarningContext(next || instance.vnode)
         }
-    
-        // 在前置生命周期钩子期间禁止组件效果递归
+
+        // 在前置生命周期钩子（以及 props/slots 同步）期间禁止组件 effect 递归触发
         toggleRecurse(instance, false)
         if (next) {
+          // 父组件触发的更新：先复用旧 DOM 引用，再通过 updateComponentPreRender 更新 instance.vnode、props、slots 并刷新 pre-watcher
           next.el = vnode.el
           updateComponentPreRender(instance, next, optimized)
         } else {
+          // 自身状态变化触发的更新：组件 VNode 本身不变
           next = vnode
         }
-    
+
         // beforeUpdate 钩子函数调用
         if (bu) {
           invokeArrayFns(bu)
@@ -1489,8 +1523,8 @@ function baseCreateRenderer(
           instance.emit('hook:beforeUpdate')
         }
         toggleRecurse(instance, true)
-    
-        // 渲染新的子树
+
+        // 重新执行 render 函数生成新的子树 VNode（同时重新收集最新依赖）
         if (__DEV__) {
           startMeasure(instance, `render`)
         }
@@ -1498,12 +1532,16 @@ function baseCreateRenderer(
         if (__DEV__) {
           endMeasure(instance, `render`)
         }
+        // 取出旧子树并更新 instance.subTree 引用
         const prevTree = instance.subTree
         instance.subTree = nextTree
-    
+
         if (__DEV__) {
           startMeasure(instance, `patch`)
         }
+        // 对新旧子树进行 Diff & Patch：
+        // 因为首次挂载后释放了 container 和 anchor，且节点可能经过 Teleport/Fragment 变化，
+        // 这里直接根据 prevTree.el 动态计算父容器和下一个兄弟锚点
         patch(
           prevTree,
           nextTree,
@@ -1518,12 +1556,13 @@ function baseCreateRenderer(
         if (__DEV__) {
           endMeasure(instance, `patch`)
         }
+        // 更新组件 VNode 的真实 DOM 引用（根节点类型变化时 nextTree.el 可能是新节点）
         next.el = nextTree.el
         if (originNext === null) {
-          // 自触发更新。在高阶组件的情况下，更新父组件 vnode 的 el。
+          // 自触发更新时，如果当前组件被高阶组件（HOC）包裹且根节点发生变化，需要同步更新外层 HOC 组件 VNode 的 el
           updateHOCHostEl(instance, nextTree.el)
         }
-        // updated 钩子函数调用
+        // updated 钩子函数调用：推入后置渲染队列，确保 DOM 更新完毕后触发
         if (u) {
           queuePostRenderEffect(u, parentSuspense)
         }
@@ -1543,18 +1582,22 @@ function baseCreateRenderer(
             parentSuspense,
           )
         }
-    
+
         if (__DEV__ || __FEATURE_PROD_DEVTOOLS__) {
           devtoolsComponentUpdated(instance)
         }
-    
+
         if (__DEV__) {
           popWarningContext()
         }
       }
     }
-    
-    // create reactive effect for rendering
+
+    // 创建组件的响应式渲染副作用（ReactiveEffect）：
+    // - fn: componentUpdateFn，执行时自动追踪模板/render 读取的响应式依赖
+    // - trigger: NOOP（无自定义 trigger）
+    // - scheduler: () => queueJob(update)，依赖变更时将更新推入微任务队列，实现异步批量更新与去重
+    // - scope: instance.scope，绑定到组件作用域，组件卸载时统一 stop 清理依赖
     const effect = (instance.effect = new ReactiveEffect(
       componentUpdateFn,
       NOOP,
@@ -1562,16 +1605,20 @@ function baseCreateRenderer(
       instance.scope, // track it in component's effect scope
     ))
 
+    // 封装为调度任务挂载到 instance.update：
+    // 只有 effect.dirty 为 true 时才真正执行 effect.run()，避免同一轮刷新中重复渲染
     const update: SchedulerJob = (instance.update = () => {
       if (effect.dirty) {
         effect.run()
       }
     })
     update.i = instance
+    // 用组件 uid 作为任务 id：调度器会按 id 从小到大排序，保证父组件先于子组件更新，避免子组件无效重渲染
     update.id = instance.uid
-    // allowRecurse
+    // allowRecurse：默认允许渲染 effect 自身递归调度（例如子组件更新触发父组件状态变化时）
     // #1801, #2043 component render effects should allow recursive updates
     toggleRecurse(instance, true)
+    // 开发环境下绑定 onRenderTracked / onRenderTriggered 调试钩子
     if (__DEV__) {
       effect.onTrack = instance.rtc
         ? e => invokeArrayFns(instance.rtc!, e)
@@ -1580,6 +1627,7 @@ function baseCreateRenderer(
         ? e => invokeArrayFns(instance.rtg!, e)
         : void 0
     }
+    // 立即执行一次 update()，触发组件的首次渲染与挂载
     update()
   }
 
@@ -1924,7 +1972,6 @@ function baseCreateRenderer(
     // 新的列表: a b [d e c h] f g // e2原始值是7
     // 经过上面的操作后是什么情况:
     // i = 2 e1 = 4, e2 = 5
-
     else {
       const s1 = i // prev starting index
       const s2 = i // next starting index
@@ -1985,7 +2032,7 @@ function baseCreateRenderer(
       // used for determining longest stable subsequence
       // 建立一个新索引到旧索引的映射数组
       // 请注意，旧索引会增加 1，且旧索引为 0 是一个特殊值，表示新节点没有对应的旧节点。此值用于确定最长稳定子序列。
-      const newIndexToOldIndexMap = new Array(toBePatched) 
+      const newIndexToOldIndexMap = new Array(toBePatched)
       // 遍历toBePatched并且初始化都是0：newIndexToOldIndexMap: [0, 0, 0, 0]
       for (i = 0; i < toBePatched; i++) newIndexToOldIndexMap[i] = 0
       // 遍历旧节点: [c, d, e]
@@ -1999,7 +2046,7 @@ function baseCreateRenderer(
         }
         // 尝试在新节点中找到与旧节点匹配的节点
         let newIndex
-        if (prevChild.key != null) { 
+        if (prevChild.key != null) {
           // 旧节点有key, 直接通过key获取索引
           newIndex = keyToNewIndexMap.get(prevChild.key)
         } else {
@@ -2456,7 +2503,8 @@ function baseCreateRenderer(
   // vnode是新的VNode, container._vnode是旧的VNode
   const render: RootRenderFunction = (vnode, container, namespace) => {
     if (vnode == null) {
-      if (container._vnode) { // 两个if判断得出结论是新VNode为null, 旧VNode存在, 那么执行卸载操作
+      if (container._vnode) {
+        // 两个if判断得出结论是新VNode为null, 旧VNode存在, 那么执行卸载操作
         unmount(container._vnode, null, null, true)
       }
     } else {
@@ -2510,13 +2558,13 @@ function baseCreateRenderer(
     hydrate, // SSR 水合函数
     /**
      * 外面调用 createApp 时，本质上就是调用 createAppAPI 的返回值（高阶函数 / 柯里化）。
-     * 
+     *
      * 【options、render 与 createApp 的关系及职责划分】
      * 1. options（外部传入）：仅提供底层平台特定的“原子操作”（如 createElement, insert, patchProp 等 nodeOps）。
      * 2. render（内部单独定义）：在 baseCreateRenderer 中实现，负责平台通用的 VNode Diff、组件生命周期、异步更新队列等核心渲染流程，
      *    并通过闭包直接调用上述 options 完成最终的宿主环境操作。
      * 3. createApp（高阶函数包装）：通过 createApp 工厂函数。
-     * 
+     *
      * 【为什么这里使用柯里化 / 偏函数（Currying）？】
      * 1. 跨平台与通用逻辑解耦（Platform-Agnostic）：
      *    App 实例管理（如 app.use、app.component、app.directive、context 管理等）在各平台是通用的，定义在 runtime-core 中；
@@ -2529,7 +2577,7 @@ function baseCreateRenderer(
      *    renderer.ts 专注于 diff/patch 和渲染流ateAppAPI(render, hydrate) 将本渲染器内部生成的 render 注入并锁定在闭包中，
      *    返回一个绑定了该平台专属 render 的 程，apiCreateApp.ts 专注于 App 实例与插件体系，通过柯里化作为胶水层优雅连接。
      */
-    createApp: createAppAPI(render, hydrate), 
+    createApp: createAppAPI(render, hydrate),
   }
 }
 

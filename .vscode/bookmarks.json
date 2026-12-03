@@ -34,17 +34,17 @@
 					"label": ""
 				},
 				{
-					"line": 1213,
+					"line": 1224,
 					"column": 48,
 					"label": ""
 				},
 				{
-					"line": 1285,
+					"line": 1310,
 					"column": 50,
 					"label": ""
 				},
 				{
-					"line": 2456,
+					"line": 2505,
 					"column": 55,
 					"label": ""
 				}
@@ -61,31 +61,6 @@
 			]
 		},
 		{
-			"path": "packages/runtime-core/src/component.ts",
-			"bookmarks": [
-				{
-					"line": 730,
-					"column": 31,
-					"label": ""
-				},
-				{
-					"line": 991,
-					"column": 28,
-					"label": ""
-				}
-			]
-		},
-		{
-			"path": "packages/runtime-core/src/vnode.ts",
-			"bookmarks": [
-				{
-					"line": 542,
-					"column": 28,
-					"label": ""
-				}
-			]
-		},
-		{
 			"path": "packages/reactivity/src/baseHandlers.ts",
 			"bookmarks": [
 				{
@@ -96,16 +71,6 @@
 				{
 					"line": 202,
 					"column": 58,
-					"label": ""
-				}
-			]
-		},
-		{
-			"path": "packages/runtime-core/src/componentRenderUtils.ts",
-			"bookmarks": [
-				{
-					"line": 43,
-					"column": 36,
 					"label": ""
 				}
 			]

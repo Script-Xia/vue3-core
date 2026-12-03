@@ -728,6 +728,10 @@ export function isStatefulComponent(instance: ComponentInternalInstance) {
 
 export let isInSSRComponentSetup = false
 
+/**
+ * 初始化组件实例的统一入口：初始化 props/attrs 与 slots，
+ * 若为有状态组件则继续调用 setupStatefulComponent 执行 setup 及收尾流程。
+ */
 export function setupComponent(
   instance: ComponentInternalInstance,
   isSSR = false,

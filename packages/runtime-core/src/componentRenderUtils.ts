@@ -41,6 +41,18 @@ export function markAttrsAccessed() {
 
 type SetRootFn = ((root: VNode) => void) | undefined
 
+/**
+ * 执行组件的 render 函数生成子树根 VNode，并完成透传属性、指令和过渡钩子的继承。
+ *
+ * 主要流程：
+ * 1. 切换全局渲染上下文 `currentRenderingInstance`（供插槽 `withCtx`、scopeId 绑定等读取）。
+ * 2. 区分有状态组件 / 函数式组件调用 `render`，用 `normalizeVNode` 将返回值标准化为合法 VNode
+ *    （渲染抛错时清空 `blockStack` 并降级为注释节点）。
+ * 3. 处理透传属性（`fallthroughAttrs`）：当 `inheritAttrs !== false` 且为单元素/组件根时合并到根节点；
+ *    多根/文本根且未手动使用 `$attrs` 时在开发环境发出警告。
+ * 4. 将挂载在组件 VNode 上的运行时指令（`vnode.dirs`）和 `<Transition>` 数据（`vnode.transition`）继承到根节点。
+ * 5. 恢复先前的 `currentRenderingInstance` 并返回最终子树根 VNode。
+ */
 export function renderComponentRoot(
   instance: ComponentInternalInstance,
 ): VNode {
@@ -61,17 +73,19 @@ export function renderComponentRoot(
     ctx,
     inheritAttrs,
   } = instance
+  // 切换当前正在渲染的组件实例（用于插槽 withCtx 绑定所有者、样式 scopeId 注入等），并保存外层实例以便结束后恢复
   const prev = setCurrentRenderingInstance(instance)
 
   let result
   let fallthroughAttrs
   if (__DEV__) {
+    // 重置标记：用于检测本次 render 是否手动访问了 $attrs，避免重复提示透传失败警告
     accessedAttrs = false
   }
 
   try {
     if (vnode.shapeFlag & ShapeFlags.STATEFUL_COMPONENT) {
-      // 如果是有状态组件，使用代理进行渲染
+      // 1. 有状态组件：运行时模板编译使用 withProxy（适配 with(_ctx) 块），常规情况使用 instance.proxy
       const proxyToUse = withProxy || proxy
       // 在开发环境中，如果 setupState 来自 <script setup>，并且访问了 'this'，发出警告
       const thisProxy =
@@ -87,7 +101,8 @@ export function renderComponentRoot(
               },
             })
           : proxyToUse
-      // 调用 render 函数，并对结果进行标准化
+      // 调用 render 函数（入参依次对应编译产物签名：_ctx, _cache, $props, $setup, $data, $options）
+      // 并通过 normalizeVNode 确保返回值一定是合法 VNode（处理数组/字符串/null 等情况）
       result = normalizeVNode(
         render!.call(
           thisProxy,
@@ -101,7 +116,7 @@ export function renderComponentRoot(
       )
       fallthroughAttrs = attrs
     } else {
-      // 如果是函数式组件，直接调用 render 函数
+      // 2. 函数式组件：本身无实例状态，直接将组件函数当作 render(props, { attrs, slots, emit }) 调用
       const render = Component as FunctionalComponent
       if (__DEV__ && attrs === props) {
         markAttrsAccessed()
@@ -126,18 +141,19 @@ export function renderComponentRoot(
               null as any,
             ),
       )
+      // 函数式组件声明了 props 时 attrs 即非 prop 属性；未声明 props 时仅透传 class/style/事件监听器
       fallthroughAttrs = Component.props
         ? attrs
         : getFunctionalFallthrough(attrs)
     }
   } catch (err) {
-    // 处理渲染过程中的错误
+    // 渲染异常兜底：清空编译优化的 blockStack 防止后续 openBlock 栈失衡，上报错误并降级为空注释节点
     blockStack.length = 0
     handleError(err, instance, ErrorCodes.RENDER_FUNCTION)
     result = createVNode(Comment)
   }
 
-  // 属性合并
+  // 3. 透传属性合并（attrs fallthrough）
   let root = result
   let setRoot: SetRootFn = undefined
   if (
@@ -145,6 +161,8 @@ export function renderComponentRoot(
     result.patchFlag > 0 &&
     result.patchFlag & PatchFlags.DEV_ROOT_FRAGMENT
   ) {
+    // 开发环境下，模板顶层注释会让单根模板被包装成 Fragment；
+    // 这里定位其中唯一的真实子节点作为 root，并在修改后通过 setRoot 写回原 Fragment
     ;[root, setRoot] = getChildRoot(result)
   }
 
@@ -153,15 +171,18 @@ export function renderComponentRoot(
     const { shapeFlag } = root
     if (keys.length) {
       if (shapeFlag & (ShapeFlags.ELEMENT | ShapeFlags.COMPONENT)) {
+        // 单元素或单组件根节点：允许自动透传属性
         if (propsOptions && keys.some(isModelListener)) {
-          // 如果 v-model 监听器有对应的已声明 prop，则表示组件处理 v-model，它不应传递。
+          // 如果 v-model 监听器（如 onUpdate:modelValue）有对应的已声明 prop，则表示组件自行处理 v-model，不应继续向下透传
           fallthroughAttrs = filterModelListeners(
             fallthroughAttrs,
             propsOptions,
           )
         }
+        // 克隆根节点并合并透传属性（mergeRef=false, cloneTransition=true）
         root = cloneVNode(root, fallthroughAttrs, false, true)
       } else if (__DEV__ && !accessedAttrs && root.type !== Comment) {
+        // 根节点为 Fragment / Text 且模板未手动使用 $attrs：开发环境拆分普通属性与事件监听器分别发出警告
         const allAttrs = Object.keys(attrs)
         const eventAttrs: string[] = []
         const extraAttrs: string[] = []
@@ -199,6 +220,7 @@ export function renderComponentRoot(
     }
   }
 
+  // Vue 2 兼容模式：即使设置了 inheritAttrs: false，仍保留将 class 和 style 透传到根节点的行为
   if (
     __COMPAT__ &&
     isCompatEnabled(DeprecationTypes.INSTANCE_ATTRS_CLASS_STYLE, instance) &&
@@ -226,7 +248,7 @@ export function renderComponentRoot(
     }
   }
 
-  // 继承指令
+  // 4. 继承运行时指令（如写在组件标签上的 <MyComp v-focus />，需下沉到实际渲染的根元素上）
   if (vnode.dirs) {
     if (__DEV__ && !isElementRoot(root)) {
       warn(
@@ -234,11 +256,11 @@ export function renderComponentRoot(
           `The directives will not function as intended.`,
       )
     }
-    // 克隆节点之前先进行修改，因为根节点可能是提升的 vnode
+    // 修改 dirs 前必须先克隆，避免直接污染被静态提升（hoisted）复用的 VNode
     root = cloneVNode(root, null, false, true)
     root.dirs = root.dirs ? root.dirs.concat(vnode.dirs) : vnode.dirs
   }
-  // 继承过渡数据
+  // 5. 继承 <Transition> 过渡钩子（当组件位于 <Transition> 内部时，动画实际作用在其根元素上）
   if (vnode.transition) {
     if (__DEV__ && !isElementRoot(root)) {
       warn(
@@ -249,12 +271,14 @@ export function renderComponentRoot(
     root.transition = vnode.transition
   }
 
+  // 若前面通过 DEV_ROOT_FRAGMENT 拆出了内部单根，将更新后的 root 写回外层 Fragment；否则直接替换 result
   if (__DEV__ && setRoot) {
     setRoot(root)
   } else {
     result = root
   }
 
+  // 恢复外层（父组件）的渲染实例上下文
   setCurrentRenderingInstance(prev)
   return result
 }
