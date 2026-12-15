@@ -820,8 +820,8 @@ function baseCreateRenderer(
     let { patchFlag, dynamicChildren, dirs } = n2
     // #1426 take the old vnode's patch flag into account since user may clone a
     // compiler-generated vnode, which de-opts to FULL_PROPS
-    // 获取旧pros和新的props
     patchFlag |= n1.patchFlag & PatchFlags.FULL_PROPS
+    // 获取旧pros和新的props
     const oldProps = n1.props || EMPTY_OBJ
     const newProps = n2.props || EMPTY_OBJ
     let vnodeHook: VNodeHook | undefined | null
@@ -1220,7 +1220,7 @@ function baseCreateRenderer(
       if (__DEV__) {
         startMeasure(instance, `init`)
       }
-      // 重要: 处理props解析/setup函数执行/slots插槽处理
+      // 重要: 处理props解析/setup函数执行/slots插槽处理/编译模板得到render函数
       setupComponent(instance, false, optimized)
       if (__DEV__) {
         endMeasure(instance, `init`)
@@ -1260,13 +1260,14 @@ function baseCreateRenderer(
   const updateComponent = (n1: VNode, n2: VNode, optimized: boolean) => {
     const instance = (n2.component = n1.component)!
     if (shouldUpdateComponent(n1, n2, optimized)) {
+      // 异步 setup() 尚未 resolve 时父组件就触发了更新：
+      // 此时 setupRenderEffect 还未执行（instance.effect / instance.update 未初始化），不能调用 instance.update()
       if (
         __FEATURE_SUSPENSE__ &&
         instance.asyncDep &&
         !instance.asyncResolved
       ) {
-        // async & still pending - just update props and slots
-        // since the component's reactive effect for render isn't set-up yet
+        // 仅同步最新的 vnode、props 和 slots（并刷新 pre-watcher），等异步依赖 resolve 后再由 Suspense 触发首次渲染
         if (__DEV__) {
           pushWarningContext(n2)
         }
@@ -2068,10 +2069,15 @@ function baseCreateRenderer(
           unmount(prevChild, parentComponent, parentSuspense, true)
         } else {
           // 如果找到了匹配的新节点, patch旧节点到新节点就可以了
+          // 记录「新节点相对索引（newIndex - s2）」到「旧节点索引 + 1」的映射
+          // +1 是为了避开 0（0 表示该新节点在旧列表中不存在，后续需要挂载）
           newIndexToOldIndexMap[newIndex - s2] = i + 1
+          // 判断节点是否发生了位置移动：
+          // 按旧列表顺序依次遍历时，若对应的 newIndex 始终保持递增，说明相对顺序未变，无需移动
           if (newIndex >= maxNewIndexSoFar) {
             maxNewIndexSoFar = newIndex
           } else {
+            // 出现 newIndex 小于之前记录的最大索引，说明存在节点交叉换位，标记需要移动（后续 5.3 会计算最长递增子序列）
             moved = true
           }
           patch(
@@ -2111,6 +2117,9 @@ function baseCreateRenderer(
       for (i = toBePatched - 1; i >= 0; i--) {
         const nextIndex = s2 + i
         const nextChild = c2[nextIndex] as VNode
+        // 计算当前节点挂载或移动时的插入锚点（将 nextChild 插入到 anchor 之前）：
+        // - 若后面还有节点（nextIndex + 1 < l2），因采用倒序遍历，c2[nextIndex + 1] 必然已挂载并处于正确位置，直接取其 el 作为锚点
+        // - 若已是新列表最后一个节点，则回退到 parentAnchor（普通元素为 null 追加到末尾，Fragment 为其结束锚点）
         const anchor =
           nextIndex + 1 < l2 ? (c2[nextIndex + 1] as VNode).el : parentAnchor
         if (newIndexToOldIndexMap[i] === 0) {
@@ -2127,12 +2136,14 @@ function baseCreateRenderer(
             optimized,
           )
         } else if (moved) {
-          // move if:
-          // There is no stable subsequence (e.g. a reverse)
-          // OR current node is not among the stable sequence
+          // 如果满足以下任一条件，则需要移动当前节点：
+          // 1. j < 0：最长递增子序列中的稳定节点已全部匹配完毕（或不存在稳定子序列，如完全反转）
+          // 2. i !== increasingNewIndexSequence[j]：当前节点不在最长递增子序列中，相对位置发生了变化
           if (j < 0 || i !== increasingNewIndexSequence[j]) {
+            // 将节点移动到 anchor 之前，完成重新排序
             move(nextChild, container, anchor, MoveType.REORDER)
           } else {
+            // 命中最长递增子序列：当前节点相对位置稳定、无需移动 DOM，指针 j 前移继续匹配下一个稳定节点
             j--
           }
         }

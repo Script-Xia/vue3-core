@@ -378,6 +378,14 @@ const isElementRoot = (vnode: VNode) => {
   )
 }
 
+/**
+ * 判断父组件重渲染时，当前子组件是否需要跟着更新。
+ * 返回 true 表示需要触发子组件更新；返回 false 表示可跳过本次渲染（仅复用旧 DOM 并更新 vnode 引用）。
+ *
+ * @param prevVNode 旧的组件 VNode
+ * @param nextVNode 新的组件 VNode
+ * @param optimized 是否处于模板编译的优化模式
+ */
 export function shouldUpdateComponent(
   prevVNode: VNode,
   nextVNode: VNode,
@@ -387,34 +395,37 @@ export function shouldUpdateComponent(
   const { props: nextProps, children: nextChildren, patchFlag } = nextVNode
   const emits = component!.emitsOptions
 
-  // Parent component's render function was hot-updated. Since this may have
-  // caused the child component's slots content to have changed, we need to
-  // force the child to update as well.
+  // 开发模式下父组件触发热更新（HMR）且子组件有插槽/子节点：
+  // 插槽内容可能已变更，强制子组件一起更新
   if (__DEV__ && (prevChildren || nextChildren) && isHmrUpdating) {
     return true
   }
 
-  // force child update for runtime directive or transition on component vnode.
+  // 组件 VNode 上绑定了自定义指令或过渡（transition）时，强制更新以确保对应钩子正常执行
   if (nextVNode.dirs || nextVNode.transition) {
     return true
   }
 
+  // 优化模式快路径（patchFlag >= 0，排除 BAIL(-2) / HOISTED(-1) 等负值标记）
   if (optimized && patchFlag >= 0) {
     if (patchFlag & PatchFlags.DYNAMIC_SLOTS) {
-      // slot content that references values that might have changed,
-      // e.g. in a v-for
+      // 存在动态插槽（如 v-for / v-if 包裹的插槽或动态插槽名），内容可能变化，必须更新
       return true
     }
     if (patchFlag & PatchFlags.FULL_PROPS) {
+      // 存在动态 key 的 props（如 v-bind="obj" 或 :[key]="val"），需全量比对 props
       if (!prevProps) {
         return !!nextProps
       }
-      // presence of this flag indicates props are always non-null
+      // 存在 FULL_PROPS 标记时，nextProps 必然非空
       return hasPropsChanged(prevProps, nextProps!, emits)
     } else if (patchFlag & PatchFlags.PROPS) {
+      // 仅存在已知的动态 props：只需按 dynamicProps 列表定向比对
       const dynamicProps = nextVNode.dynamicProps!
       for (let i = 0; i < dynamicProps.length; i++) {
         const key = dynamicProps[i]
+        // 值发生变化且不是 emits 声明的事件监听器时，才需要触发子组件重渲染
+        // （事件监听函数每次渲染可能是新引用，但调用 emit 时直接读取最新 vnode.props，无需重渲染子组件）
         if (
           nextProps![key] !== prevProps![key] &&
           !isEmitListener(emits, key)
@@ -424,22 +435,26 @@ export function shouldUpdateComponent(
       }
     }
   } else {
-    // this path is only taken by manually written render functions
-    // so presence of any children leads to a forced update
+    // 非优化模式慢路径（手写 render/h 函数或退出优化时走这里）
+    // 无法确定插槽内容是否稳定，只要存在子节点且未显式标记 $stable，就强制更新
     if (prevChildren || nextChildren) {
       if (!nextChildren || !(nextChildren as any).$stable) {
         return true
       }
     }
+    // props 引用相同（包含同为 null），无需更新
     if (prevProps === nextProps) {
       return false
     }
+    // 旧 props 为空时，新 props 非空才需要更新
     if (!prevProps) {
       return !!nextProps
     }
+    // 旧 props 非空而新 props 为空，需要更新
     if (!nextProps) {
       return true
     }
+    // 新旧 props 均存在，全量逐项比对（同样忽略 emits 事件监听器）
     return hasPropsChanged(prevProps, nextProps, emits)
   }
 
