@@ -482,19 +482,33 @@ function hasPropsChanged(
   return false
 }
 
+/**
+ * 向上同步更新高阶组件（HOC）的宿主 DOM 引用（`vnode.el`）。
+ *
+ * 触发场景：当前组件自身状态变化触发更新（父组件未重渲染），且当前组件的根 DOM 节点发生替换（如 `v-if` 切换根标签）。
+ * 如果父组件是一个 HOC（其 `subTree` 根节点直接就是当前子组件的 `vnode`），
+ * 那么父组件（以及更外层连续嵌套的 HOC）的 `vnode.el` 仍指向已被卸载的旧 DOM，必须沿父链逐层更新为新的 `el`。
+ *
+ * @param instance 当前发生根节点更新的组件实例（解构出 `vnode` 与 `parent`）
+ * @param el       更新后最新的真实根 DOM 节点
+ */
 export function updateHOCHostEl(
   { vnode, parent }: ComponentInternalInstance,
   el: typeof vnode.el, // HostNode
 ) {
   while (parent) {
     const root = parent.subTree
+    // 若父组件渲染的根节点是 Suspense，且当前组件正好是其激活分支，则同步更新 Suspense VNode 的 el
     if (root.suspense && root.suspense.activeBranch === vnode) {
       root.el = vnode.el
     }
+    // 父组件的 subTree 直接就是当前组件 VNode（说明 parent 是 HOC）：
     if (root === vnode) {
+      // 将父组件 VNode 的 el 更新为新 DOM，并继续向上检查外层是否仍为 HOC
       ;(vnode = parent.vnode).el = el
       parent = parent.parent
     } else {
+      // 父组件自身有外层包裹元素（如 <div>），其 el 不受内部子组件换根影响，终止冒泡
       break
     }
   }
